@@ -1,3 +1,4 @@
+from supabase import create_client
 import json
 import os
 import sqlite3
@@ -11,6 +12,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DATABASE_PATH = os.getenv("DATABASE_PATH", "llm_youtube_tracker.sqlite3")
+
+APP_DATA_SOURCE = os.getenv("APP_DATA_SOURCE", "sqlite").lower()
+
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
 
 
 st.set_page_config(
@@ -47,7 +53,25 @@ def compact_list(value: Any) -> str:
     return json.dumps(items, ensure_ascii=False)
 
 
-def load_data() -> pd.DataFrame:
+def normalize_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return df
+
+    df["published_at"] = pd.to_datetime(df["published_at"], errors="coerce")
+    df["date"] = df["published_at"].dt.date
+
+    df["transcript_available"] = df["transcript_available"].fillna(0).astype(int)
+    df["has_summary"] = df["summary"].notna() & (df["summary"].astype(str).str.len() > 0)
+
+    df["primary_topics_display"] = df["primary_topics"].apply(compact_list)
+    df["models_display"] = df["models_mentioned"].apply(compact_list)
+    df["companies_display"] = df["companies_mentioned"].apply(compact_list)
+    df["claims_display"] = df["main_claims"].apply(compact_list)
+
+    return df
+
+
+def load_data_from_sqlite() -> pd.DataFrame:
     if not os.path.exists(DATABASE_PATH):
         return pd.DataFrame()
 
@@ -88,21 +112,35 @@ def load_data() -> pd.DataFrame:
     df = pd.read_sql_query(query, conn)
     conn.close()
 
-    if df.empty:
-        return df
+    return normalize_dataframe(df)
 
-    df["published_at"] = pd.to_datetime(df["published_at"], errors="coerce")
-    df["date"] = df["published_at"].dt.date
 
-    df["transcript_available"] = df["transcript_available"].fillna(0).astype(int)
-    df["has_summary"] = df["summary"].notna() & (df["summary"].astype(str).str.len() > 0)
+def load_data_from_supabase() -> pd.DataFrame:
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        st.error("Supabase credentials are missing. Check SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.")
+        return pd.DataFrame()
 
-    df["primary_topics_display"] = df["primary_topics"].apply(compact_list)
-    df["models_display"] = df["models_mentioned"].apply(compact_list)
-    df["companies_display"] = df["companies_mentioned"].apply(compact_list)
-    df["claims_display"] = df["main_claims"].apply(compact_list)
+    client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-    return df
+    response = (
+        client.table("dashboard_videos")
+        .select("*")
+        .order("published_at", desc=True)
+        .execute()
+    )
+
+    data = response.data or []
+
+    df = pd.DataFrame(data)
+
+    return normalize_dataframe(df)
+
+
+def load_data() -> pd.DataFrame:
+    if APP_DATA_SOURCE == "supabase":
+        return load_data_from_supabase()
+
+    return load_data_from_sqlite()
 
 
 def build_topic_counts(df: pd.DataFrame) -> pd.DataFrame:
