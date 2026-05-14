@@ -1,3 +1,5 @@
+from pipeline.summarize import run_summary_pipeline
+from pipeline.fetch_transcripts import run_transcript_pipeline
 import os
 import sqlite3
 from pathlib import Path
@@ -263,11 +265,16 @@ def run_youtube_metadata_pipeline() -> None:
 
     print(f"\n[DONE] Videos inserted/updated: {total_inserted_or_updated}")
 
-
 def main() -> None:
     initialize_database()
     run_youtube_metadata_pipeline()
 
+    conn = sqlite3.connect(DATABASE_PATH)
+
+    run_transcript_pipeline(conn, limit=2)
+    run_summary_pipeline(conn, limit=5)
+
+    conn.close()
 
 if __name__ == "__main__":
     main()
