@@ -1,5 +1,4 @@
-from pipeline.summarize import run_summary_pipeline
-from pipeline.fetch_transcripts import run_transcript_pipeline
+import argparse
 import os
 import sqlite3
 from pathlib import Path
@@ -10,6 +9,9 @@ from dotenv import load_dotenv
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+from pipeline.fetch_transcripts import run_transcript_pipeline
+from pipeline.summarize import run_summary_pipeline
+
 
 load_dotenv()
 
@@ -19,7 +21,7 @@ YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY")
 SCHEMA_PATH = Path("db/schema.sql")
 CHANNELS_PATH = Path("data/channels.yaml")
 
-MAX_VIDEOS_PER_CHANNEL = 5
+DEFAULT_MAX_VIDEOS_PER_CHANNEL = 5
 
 
 def initialize_database() -> None:
@@ -68,9 +70,6 @@ def get_youtube_client():
 def resolve_channel_by_handle(youtube, handle: str) -> dict[str, Any] | None:
     """
     Resolve a YouTube handle to channel metadata.
-
-    Some handles work with '@', some setups may be easier without '@',
-    so we try both forms.
     """
     handle_candidates = [handle]
 
@@ -101,7 +100,7 @@ def resolve_channel_by_handle(youtube, handle: str) -> dict[str, Any] | None:
 def fetch_latest_videos_from_uploads_playlist(
     youtube,
     uploads_playlist_id: str,
-    max_results: int = MAX_VIDEOS_PER_CHANNEL,
+    max_results: int,
 ) -> list[dict[str, Any]]:
     """Fetch latest videos from a channel uploads playlist."""
     response = (
@@ -182,7 +181,7 @@ def upsert_video(
     )
 
 
-def run_youtube_metadata_pipeline() -> None:
+def run_youtube_metadata_pipeline(max_videos_per_channel: int) -> None:
     """Main metadata collection pipeline."""
     channels_config = load_channels_config()
     youtube = get_youtube_client()
@@ -225,6 +224,7 @@ def run_youtube_metadata_pipeline() -> None:
             videos = fetch_latest_videos_from_uploads_playlist(
                 youtube=youtube,
                 uploads_playlist_id=uploads_playlist_id,
+                max_results=max_videos_per_channel,
             )
 
             for item in videos:
@@ -265,16 +265,63 @@ def run_youtube_metadata_pipeline() -> None:
 
     print(f"\n[DONE] Videos inserted/updated: {total_inserted_or_updated}")
 
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run the LLM YouTube Landscape Tracker pipeline."
+    )
+
+    parser.add_argument(
+        "--mode",
+        choices=["metadata", "transcripts", "summaries", "all"],
+        default="all",
+        help="Which pipeline stage to run.",
+    )
+
+    parser.add_argument(
+        "--max-videos-per-channel",
+        type=int,
+        default=DEFAULT_MAX_VIDEOS_PER_CHANNEL,
+        help="Number of latest videos to fetch per channel during metadata stage.",
+    )
+
+    parser.add_argument(
+        "--limit-transcripts",
+        type=int,
+        default=2,
+        help="Maximum number of missing transcripts to attempt in one run.",
+    )
+
+    parser.add_argument(
+        "--limit-summaries",
+        type=int,
+        default=5,
+        help="Maximum number of transcript-backed videos to summarize in one run.",
+    )
+
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
+
     initialize_database()
-    run_youtube_metadata_pipeline()
 
-    conn = sqlite3.connect(DATABASE_PATH)
+    if args.mode in ["metadata", "all"]:
+        run_youtube_metadata_pipeline(
+            max_videos_per_channel=args.max_videos_per_channel
+        )
 
-    run_transcript_pipeline(conn, limit=2)
-    run_summary_pipeline(conn, limit=5)
+    if args.mode in ["transcripts", "all"]:
+        conn = sqlite3.connect(DATABASE_PATH)
+        run_transcript_pipeline(conn, limit=args.limit_transcripts)
+        conn.close()
 
-    conn.close()
+    if args.mode in ["summaries", "all"]:
+        conn = sqlite3.connect(DATABASE_PATH)
+        run_summary_pipeline(conn, limit=args.limit_summaries)
+        conn.close()
+
 
 if __name__ == "__main__":
     main()
