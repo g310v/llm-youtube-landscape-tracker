@@ -16,7 +16,7 @@ DATABASE_PATH = os.getenv("DATABASE_PATH", "llm_youtube_tracker.sqlite3")
 APP_DATA_SOURCE = os.getenv("APP_DATA_SOURCE", "sqlite").lower()
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+SUPABASE_KEY = os.getenv("SUPABASE_READ_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
 
 
 st.set_page_config(
