@@ -8,3 +8,4 @@ youtube-transcript-api
 openai
 tqdm
 yt-dlp
+supabase

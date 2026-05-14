@@ -1,3 +1,4 @@
+from pipeline.sync_supabase import run_supabase_sync
 import argparse
 import os
 import sqlite3
@@ -273,7 +274,7 @@ def parse_args() -> argparse.Namespace:
 
     parser.add_argument(
         "--mode",
-        choices=["metadata", "transcripts", "summaries", "all"],
+        choices=["metadata", "transcripts", "summaries", "sync", "all"],
         default="all",
         help="Which pipeline stage to run.",
     )
@@ -321,6 +322,8 @@ def main() -> None:
         conn = sqlite3.connect(DATABASE_PATH)
         run_summary_pipeline(conn, limit=args.limit_summaries)
         conn.close()
+    if args.mode in ["sync", "all"]:
+        run_supabase_sync()
 
 
 if __name__ == "__main__":
