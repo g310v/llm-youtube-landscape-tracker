@@ -1,0 +1,9 @@
+streamlit
+pandas
+python-dotenv
+pyyaml
+requests
+google-api-python-client
+youtube-transcript-api
+openai
+tqdm

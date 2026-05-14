@@ -1,0 +1,24 @@
+channels:
+  - name: AI Explained
+    handle: "@aiexplained-official"
+    category: technical_explainer
+
+  - name: Matt Wolfe
+    handle: "@mreflow"
+    category: ai_news_tools
+
+  - name: Wes Roth
+    handle: "@WesRoth"
+    category: ai_news_commentary
+
+  - name: Matthew Berman
+    handle: "@matthew_berman"
+    category: builder_commentary
+
+  - name: Yannic Kilcher
+    handle: "@YannicKilcher"
+    category: research_explainer
+
+  - name: Two Minute Papers
+    handle: "@TwoMinutePapers"
+    category: research_explainer
