@@ -4,9 +4,9 @@ A live dashboard that tracks popular YouTube channels covering large language mo
 
 ## Live Demo
 
-Dashboard: **TODO: paste your Streamlit app URL here**
+Dashboard: **https://gelov-llm-youtube-landscape-tracker.streamlit.app/**
 
-Repository: **TODO: paste your GitHub repo URL here**
+Repository: **https://github.com/g310v/llm-youtube-landscape-tracker/**
 
 ## Project Overview
 
